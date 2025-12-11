@@ -12,7 +12,7 @@ from .core.file_processor import FileProcessor
 from .core.model_manager import ModelManager
 from .core.subtitle_generator import SubtitleGenerator
 from .utils.progress import ProgressBar, FileProgress
-from .config.settings import DEFAULT_MODEL
+from .config.settings import DEFAULT_MODEL, VOICE_MODELS, DEFAULT_VOICE
 
 # 配置日志
 logging.basicConfig(
@@ -42,6 +42,8 @@ def cli(ctx, verbose):
 @click.argument('input_path', type=click.Path(exists=True, path_type=Path))
 @click.option('--output', '-o', type=click.Path(path_type=Path),
               help='输出文件或目录路径')
+@click.option('--voice', type=click.Choice(list(VOICE_MODELS.keys())),
+              default='amy', help='选择音色')
 @click.option('--model', '-m', type=click.Path(exists=True, path_type=Path),
               help='模型文件路径 (.onnx)')
 @click.option('--config', '-c', type=click.Path(exists=True, path_type=Path),
@@ -52,14 +54,14 @@ def cli(ctx, verbose):
               help='自动下载默认模型')
 @click.option('--speaker', '-s', type=int, default=0,
               help='说话人ID (默认: 0)')
-@click.option('--length-scale', type=float, default=1.0,
-              help='语音长度缩放 (默认: 1.0)')
+@click.option('--length-scale', type=float, default=1.3,
+              help='语音长度缩放 (默认: 1.3)')
 @click.option('--noise-scale', type=float, default=0.667,
               help='噪声缩放 (默认: 0.667)')
 @click.option('--noise-w-scale', type=float, default=0.8,
               help='噪声宽度缩放 (默认: 0.8)')
-@click.option('--sentence-silence', type=float, default=0.2,
-              help='句间静默时间（秒）(默认: 0.2)')
+@click.option('--sentence-silence', type=float, default=0.6,
+              help='句间静默时间（秒）(默认: 0.6)')
 @click.option('--volume', type=float, default=1.0,
               help='音量倍数 (默认: 1.0)')
 @click.option('--generate-subtitle', is_flag=True,
@@ -70,7 +72,7 @@ def cli(ctx, verbose):
               type=click.Choice(['tiny', 'base', 'small', 'medium', 'large']),
               help='Whisper 模型大小 (默认: base)')
 @click.pass_context
-def convert(ctx, input_path, output, model, config, recursive, download_model,
+def convert(ctx, input_path, output, voice, model, config, recursive, download_model,
             speaker, length_scale, noise_scale, noise_w_scale,
             sentence_silence, volume, generate_subtitle, subtitle_language, subtitle_model):
     """将文本文件转换为语音文件
@@ -83,17 +85,20 @@ def convert(ctx, input_path, output, model, config, recursive, download_model,
 
         # 获取模型路径
         if not model or not config:
-            if download_model:
-                click.echo("正在下载默认模型...")
-                with ProgressBar(description="下载模型") as pbar:
-                    model, config = model_manager.download_default_model()
-                if not model or not config:
-                    click.echo("模型下载失败", err=True)
-                    sys.exit(1)
-            else:
-                model, config = model_manager.get_default_model_paths()
-                if not model or not config:
-                    click.echo("未找到模型文件，请使用 --download-model 下载默认模型", err=True)
+            # 优先使用音色选择
+            model, config = model_manager.get_voice_model_paths(voice)
+
+            if not model or not config:
+                if download_model:
+                    click.echo(f"正在下载音色模型: {VOICE_MODELS[voice]['name']}...")
+                    click.echo(f"描述: {VOICE_MODELS[voice]['description']}")
+                    with ProgressBar(description="下载模型") as pbar:
+                        model, config = model_manager.download_voice_model(voice)
+                    if not model or not config:
+                        click.echo("模型下载失败", err=True)
+                        sys.exit(1)
+                else:
+                    click.echo(f"未找到音色 '{voice}' 的模型文件，请使用 --download-model 下载", err=True)
                     sys.exit(1)
 
         # 验证模型
@@ -245,6 +250,18 @@ def download_model(force):
 
 
 @cli.command()
+def voices():
+    """列出所有可用音色"""
+    click.echo("可用音色:")
+    for voice_id, voice_info in VOICE_MODELS.items():
+        marker = " (默认)" if voice_id == DEFAULT_VOICE else ""
+        click.echo(f"  {voice_id}{marker}")
+        click.echo(f"    {voice_info['name']}")
+        click.echo(f"    {voice_info['description']}")
+        click.echo()
+
+
+@cli.command()
 def list_models():
     """列出所有已下载的模型"""
     try:
@@ -253,12 +270,20 @@ def list_models():
 
         if not models:
             click.echo("未找到已下载的模型")
+            click.echo("\n提示: 使用 'pipertts-tool download-model' 下载默认模型")
+            click.echo("或使用 'pipertts-tool convert --download-model --voice <音色名>' 下载指定音色")
             return
 
         click.echo("已下载的模型:")
         for name, (model_path, config_path) in models.items():
             size_mb = model_path.stat().st_size / (1024 * 1024)
-            click.echo(f"  {name}: {size_mb:.1f}MB")
+            # 尝试找到对应的音色信息
+            voice_name = "未知"
+            for vid, vinfo in VOICE_MODELS.items():
+                if Path(vinfo["model_url"]).name == model_path.name:
+                    voice_name = vinfo["name"]
+                    break
+            click.echo(f"  {name}: {size_mb:.1f}MB - {voice_name}")
 
     except Exception as e:
         logger.exception("列出模型时出错")

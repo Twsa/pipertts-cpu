@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Optional, Tuple, Dict
 import json
 
-from ..config.settings import MODEL_DIR, DEFAULT_MODEL
+from ..config.settings import MODEL_DIR, DEFAULT_MODEL, VOICE_MODELS, DEFAULT_VOICE
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +66,29 @@ class ModelManager:
         logger.info(f"模型下载完成: {self.model_dir}")
         return model_path, config_path
 
+    def download_voice_model(self, voice_name: str, force: bool = False) -> Tuple[Optional[Path], Optional[Path]]:
+        """
+        下载指定音色的模型
+
+        Args:
+            voice_name: 音色名称
+            force: 是否强制重新下载
+
+        Returns:
+            Tuple[Optional[Path], Optional[Path]]: (模型文件路径, 配置文件路径)
+        """
+        if voice_name not in VOICE_MODELS:
+            logger.error(f"不支持的音色: {voice_name}")
+            logger.info(f"可用音色: {', '.join(VOICE_MODELS.keys())}")
+            return None, None
+
+        voice_info = VOICE_MODELS[voice_name]
+        return self.download_model(
+            voice_info["model_url"],
+            voice_info["config_url"],
+            force
+        )
+
     def download_default_model(self, force: bool = False) -> Tuple[Optional[Path], Optional[Path]]:
         """
         下载默认模型
@@ -76,11 +99,7 @@ class ModelManager:
         Returns:
             Tuple[Optional[Path], Optional[Path]]: (模型文件路径, 配置文件路径)
         """
-        return self.download_model(
-            DEFAULT_MODEL["model_url"],
-            DEFAULT_MODEL["config_url"],
-            force
-        )
+        return self.download_voice_model(DEFAULT_VOICE, force)
 
     def _download_file(self, url: str, output_path: Path, force: bool = False) -> bool:
         """
@@ -180,9 +199,36 @@ class ModelManager:
             config_file = self.model_dir / f"{model_name}.json"
 
             if config_file.exists():
+                # 使用文件名作为键
                 models[model_name] = (model_file, config_file)
 
         return models
+
+    def get_voice_model_paths(self, voice_name: str) -> Tuple[Optional[Path], Optional[Path]]:
+        """
+        获取指定音色的模型路径
+
+        Args:
+            voice_name: 音色名称
+
+        Returns:
+            Tuple[Optional[Path], Optional[Path]]: (模型文件路径, 配置文件路径)
+        """
+        if voice_name not in VOICE_MODELS:
+            return None, None
+
+        # 根据音色名称推断文件名
+        voice_info = VOICE_MODELS[voice_name]
+        model_name = Path(voice_info["model_url"]).name
+        config_name = Path(voice_info["config_url"]).name
+
+        model_path = self.model_dir / model_name
+        config_path = self.model_dir / config_name
+
+        if model_path.exists() and config_path.exists():
+            return model_path, config_path
+
+        return None, None
 
     def get_default_model_paths(self) -> Tuple[Optional[Path], Optional[Path]]:
         """
@@ -191,10 +237,4 @@ class ModelManager:
         Returns:
             Tuple[Optional[Path], Optional[Path]]: (模型文件路径, 配置文件路径)
         """
-        model_path = self.model_dir / "en_US-lessac-medium.onnx"
-        config_path = self.model_dir / "en_US-lessac-medium.onnx.json"
-
-        if model_path.exists() and config_path.exists():
-            return model_path, config_path
-
-        return None, None
+        return self.get_voice_model_paths(DEFAULT_VOICE)

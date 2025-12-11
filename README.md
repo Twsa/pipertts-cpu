@@ -105,6 +105,16 @@ pipertts-tool convert input.txt -m model.onnx -c model.json -o output.wav
 # 调整语音参数
 pipertts-tool convert input.txt -o output.wav --speaker 1 --length-scale 1.2 --volume 1.5
 
+# 调整语速（数值越大语速越慢）
+pipertts-tool convert input.txt -o slow.wav --length-scale 1.5
+pipertts-tool convert input.txt -o very_slow.wav --length-scale 2.0
+
+# 使用不同音色
+pipertts-tool convert input.txt -o female.wav --voice amy
+pipertts-tool convert input.txt -o female.wav --voice jessica
+pipertts-tool convert input.txt -o high_quality.wav --voice lessac_high
+pipertts-tool convert input.txt -o fast.wav --voice lessac_low
+
 # 自定义字幕参数
 pipertts-tool convert input.txt -o output.wav --generate-subtitle --subtitle-language en --subtitle-model large
 ```
@@ -126,15 +136,16 @@ pipertts-tool list-models
 | 选项 | 描述 | 默认值 |
 |------|------|--------|
 | `-o, --output` | 输出文件或目录路径 | - |
+| `--voice` | 选择音色 | amy |
 | `-m, --model` | 模型文件路径 (.onnx) | - |
 | `-c, --config` | 模型配置文件路径 (.json) | - |
 | `-r, --recursive` | 递归处理目录 | True |
 | `--download-model` | 自动下载默认模型 | False |
 | `-s, --speaker` | 说话人ID | 0 |
-| `--length-scale` | 语音长度缩放 | 1.0 |
+| `--length-scale` | 语音长度缩放（语速，越大越慢） | 1.3 |
 | `--noise-scale` | 噪声缩放 | 0.667 |
 | `--noise-w-scale` | 噪声宽度缩放 | 0.8 |
-| `--sentence-silence` | 句间静默时间（秒） | 0.2 |
+| `--sentence-silence` | 句间静默时间（秒） | 0.6 |
 | `--volume` | 音量倍数 | 1.0 |
 | `--generate-subtitle` | 生成字幕文件 | False |
 | `--subtitle-language` | 字幕语言 | en |
