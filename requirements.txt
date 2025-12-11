@@ -1,0 +1,15 @@
+# 核心依赖
+click>=8.0.0
+tqdm>=4.62.0
+requests>=2.25.0
+pathlib2>=2.3.6; python_version < "3.4"
+
+# 可选依赖（字幕生成）
+# whisper-lrc>=0.1.0
+
+# 开发依赖（可选）
+# pytest>=6.0
+# pytest-cov>=2.12
+# black>=21.0
+# flake8>=3.9
+# mypy>=0.910
